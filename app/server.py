@@ -42,8 +42,6 @@ VERSION = "1.1.1"
 VAR = Path(os.environ.get("WGVPN_DATA") or (PKG / "var"))
 PORT = int(os.environ.get("WGVPN_PORT") or 8788)
 BIND = "0.0.0.0"
-Home Assistant_HTTPS = "https://127.0.0.1:5001"
-Home Assistant_HTTP = "http://127.0.0.1:5000"
 STATIC = APP / "web"
 LOG = logging.getLogger("wireguard")
 MAX_BODY = 5 * 1024 * 1024
@@ -56,53 +54,6 @@ LIVE = None
 API = None
 ADMIN_CACHE = {}
 ADMIN_LOCK = threading.Lock()
-
-
-# ── сессия Home Assistant ────────────────────────────────────────────────────────────
-def _legacy_call(base, sid, token=""):
-    url = (base + "/webapi/entry.cgi?api=SYNO.Core.NormalUser&version=1&method=get&_sid="
-           + urllib.parse.quote(sid))
-    req = urllib.request.Request(url)
-    req.add_header("Cookie", "id=" + sid + (f"; SynoToken={token}" if token else ""))
-    if token:
-        req.add_header("X-Syno-Token", token)
-    handlers = [urllib.request.ProxyHandler({})]
-    if base.startswith("https"):
-        handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
-    with urllib.request.build_opener(*handlers).open(req, timeout=6) as r:
-        data = json.loads(r.read().decode("utf-8", "replace"))
-    if not data.get("success"):
-        return ""
-    return str((data.get("data") or {}).get("username") or "")
-
-
-def legacy_user(sid, token=""):
-    if not sid or len(sid) > 512:
-        return ""
-    for base in (Home Assistant_HTTPS, Home Assistant_HTTP):
-        try:
-            user = _legacy_call(base, sid, token)
-            if user:
-                return user
-        except (urllib.error.URLError, OSError, ValueError):
-            continue
-    return ""
-
-
-def is_admin(user):
-    now = time.time()
-    with ADMIN_LOCK:
-        cached = ADMIN_CACHE.get(user)
-        if cached and now - cached[1] < 60:
-            return cached[0]
-    try:
-        r = subprocess.run(["id", "-Gn", user], capture_output=True, text=True, timeout=5)
-        admin = r.returncode == 0 and "administrators" in r.stdout.split()
-    except (OSError, subprocess.SubprocessError):
-        admin = False
-    with ADMIN_LOCK:
-        ADMIN_CACHE[user] = (admin, now)
-    return admin
 
 
 def load_secret():
@@ -192,14 +143,6 @@ class Handler(BaseHTTPRequestHandler):
         self._json(status, {"error": message, "code": code, "details": details or {}})
 
     # ── вход ──────────────────────────────────────────────────────────
-    def _cookie(self, name):
-        try:
-            c = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
-            m = c.get(name)
-            return m.value if m else ""
-        except http.cookies.CookieError:
-            return ""
-
     def _session(self):
         # Ingress HA: запросы приходят только через панель HA
         return {"sid": "ingress", "user": "admin", "admin": True, "token": ""}

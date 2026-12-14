@@ -1,5 +1,5 @@
 """
-WireGuard VPN Subscriptions — агрегатор подписок VPN внутри WireGuard VPN (на основе SynoSubs).
+WireGuard VPN Subscriptions — агрегатор подписок VPN внутри WireGuard VPN .
 
   подписки провайдеров ──► панель: скачать (свой User-Agent и HWID), разобрать, проверить каждый сервер
                                    реальным запросом через Xray ──► живые серверы
@@ -7,7 +7,7 @@ WireGuard VPN Subscriptions — агрегатор подписок VPN внут
   ?format=plain ──► тот же список текстом.
 
   • Проверка идёт временным Xray с HTTP-входами на 127.0.0.1 — наружу ничего не открывается.
-  • Пакет слушает только loopback; наружу его отдаёт nginx Home Assistant (см. nginx/synosubs.conf).
+  • Пакет слушает только loopback; наружу его отдаёт внешний прокси.
 """
 import base64
 import concurrent.futures

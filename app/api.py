@@ -299,11 +299,6 @@ class Api:
                 self.subs.request_refresh()
                 self.audit(user, "subs.refresh", "", "ok", {}, remote)
                 return 200, {"ok": True}
-            if head == "import" and method == "POST":
-                out = self.subs.import_auto() if (body or {}).get("auto") else self.subs.import_state(body or {})
-                self.audit(user, "subs.import", "", "ok",
-                           {"sources": out.get("imported_sources"), "links": out.get("imported_links")}, remote)
-                return 200, out
             if head == "settings":
                 if method == "GET":
                     return 200, {"settings": self.subs.settings()}

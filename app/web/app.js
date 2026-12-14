@@ -11,38 +11,6 @@
     return p.endsWith("/") ? p : p.replace(/[^/]*$/, "");
   })();
 
-  // SynoToken нужен для локального Home Assistant WebAPI; Home Assistant хранит его в JS, не в cookie.
-  const SYN_TOKEN = (() => {
-    let token = "";
-    try {
-      const urlToken = new URLSearchParams(location.search).get("SynoToken");
-      if (urlToken) { token = urlToken; sessionStorage.setItem("sv.synotoken", token); }
-    } catch (e) { /* noop */ }
-    if (!token) {
-      try { token = sessionStorage.getItem("sv.synotoken") || ""; } catch (e) { /* noop */ }
-    }
-    if (!token) {
-      try { token = sessionStorage.getItem("SynoToken") || localStorage.getItem("SynoToken") || ""; } catch (e) { /* noop */ }
-    }
-    if (!token) {
-      try {
-        const top = window.top;
-        if (top && top.WGVPN_TOKEN) token = top.WGVPN_TOKEN;
-        else if (top && top.SYNO && top.SYNO.SDS && top.SYNO.SDS.Session
-                 && typeof top.SYNO.SDS.Session.getSynoToken === "function") {
-          token = top.SYNO.SDS.Session.getSynoToken() || "";
-        }
-      } catch (e) { /* cross-origin */ }
-    }
-    if (!token) {
-      const m = document.cookie.match(/(?:^|; )SynoToken=([^;]+)/);
-      if (m) token = decodeURIComponent(m[1]);
-    }
-    if (token) {
-      try { document.cookie = "SynoToken=" + encodeURIComponent(token) + "; path=/; SameSite=Lax"; } catch (e) { /* noop */ }
-    }
-    return token;
-  })();
   const S = {
     auth: null, status: null, settings: null, network: null,
     route: { name: "overview", param: null },
@@ -86,7 +54,6 @@
     const headers = { "Accept": "application/json" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     if (opts.csrf && S.auth && S.auth.csrf) headers["X-WireGuard-CSRF"] = S.auth.csrf;
-    if (SYN_TOKEN) headers["X-Syno-Token"] = SYN_TOKEN;
     let res;
     try {
       res = await fetch(eUrl(path), {
@@ -126,7 +93,6 @@
   // ── загрузка ────────────────────────────────────────────────────────
   async function loadAuth() {
     const headers = { "Accept": "application/json" };
-    if (SYN_TOKEN) headers["X-Syno-Token"] = SYN_TOKEN;
     const res = await fetch(eUrl("api/auth"), { headers, cache: "no-store" });
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
@@ -555,7 +521,6 @@
       <div class="page-head">
         <div><h1>${esc(t("subs.title"))}</h1><p class="muted">${esc(t("subs.subtitle"))}</p></div>
         <div class="row gap">
-          <button class="btn" data-action="subs-import">${icon("download")}<span>${esc(t("subs.import"))}</span></button>
           <button class="btn" data-action="subs-add-link">${icon("add")}<span>${esc(t("subs.add_link"))}</span></button>
           <button class="btn" data-action="subs-add-source">${icon("add")}<span>${esc(t("subs.add_source"))}</span></button>
           <button class="btn primary" data-action="subs-refresh" ${running ? "disabled" : ""}>${icon("refresh")}<span>${esc(running ? t("subs.checking") : t("subs.refresh"))}</span></button>
@@ -615,43 +580,6 @@
       model: fd.get("model") || "WireGuard VPN",
       enabled: !!fd.get("enabled"),
     };
-  }
-
-  function openSubsImport() {
-    openModal({
-      title: t("subs.import_title"),
-      wide: true,
-      body: `<div class="form">
-        <p class="muted small">${esc(t("subs.import_hint"))}</p>
-        <label>${esc(t("subs.import_file"))}<input type="file" id="subs-import-file" accept=".json,application/json"></label>
-        <div id="subs-import-result" class="muted small"></div>
-        <div class="row gap"><button class="btn" type="button" data-subs-auto>${esc(t("subs.import_auto"))}</button>
-        <button class="btn ghost" type="button" data-close>${esc(t("close"))}</button></div></div>`,
-      onMount(m) {
-        const box = m.querySelector("#subs-import-result");
-        const show = (r) => {
-          if (r.error || (!r.imported_sources && !r.imported_links)) {
-            box.innerHTML = `<span class="chip err">${esc(r.error || t("subs.import_none"))}</span>`;
-          } else {
-            box.innerHTML = `<span class="chip ok">${esc(t("subs.import_ok", { sources: r.imported_sources, links: r.imported_links, skipped: r.skipped || 0 }))}</span>`;
-          }
-        };
-        m.querySelector("[data-subs-auto]").addEventListener("click", async () => {
-          box.textContent = t("loading");
-          try { const r = await request("api/subs/import", { method: "POST", csrf: true, body: { auto: true } }); show(r); await loadSubs(); }
-          catch (e) { box.innerHTML = `<span class="chip err">${esc(errText(e))}</span>`; }
-        });
-        m.querySelector("#subs-import-file").addEventListener("change", async (ev) => {
-          const file = ev.target.files && ev.target.files[0];
-          if (!file) return;
-          try {
-            const data = JSON.parse(await file.text());
-            const r = await request("api/subs/import", { method: "POST", csrf: true, body: { state: data } });
-            show(r); await loadSubs();
-          } catch (e) { box.innerHTML = `<span class="chip err">${esc(e instanceof SyntaxError ? t("subs.import_bad") : errText(e))}</span>`; }
-        });
-      },
-    });
   }
 
   function openSubsSource(src) {
@@ -1236,7 +1164,6 @@
         case "diagnostics": await loadDiagnostics(); break;
         case "add-client": openAddClient(); break;
         case "subs-refresh": await subsRefresh(); break;
-        case "subs-import": openSubsImport(); break;
         case "subs-retry": S.subs = null; S.subsError = ""; await loadSubs(); break;
         case "subs-add-source": openSubsSource(null); break;
         case "subs-edit-source": openSubsSource((S.subs.sources || []).find((x) => x.id === id)); break;

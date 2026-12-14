@@ -1,6 +1,6 @@
 """Подписки VPN в WireGuard VPN: источники, проверка Xray и публичная ссылка.
 
-Ядро разбора/проверки — `subs.py` (на основе SynoSubs). Настройки и кэш
+Ядро разбора/проверки — `subs.py` . Настройки и кэш
 хранятся в SQLite в зашифрованном виде (settings + SecretBox), а не в JSON.
 """
 import json
@@ -243,127 +243,6 @@ class SubscriptionService:
             self.subs.save_conf()
         return {"ok": True, "token": link["token"]}
 
-    # ── импорт из SynoSubs ─────────────────────────────────────────
-    IMPORT_PATHS = (
-        "/var/packages/SynoSubs/var/state.json",
-        "/var/packages/SynoSubs171/var/state.json",
-        "/var/packages/SynoSubs/var/state.json.bak",
-    )
-    IMPORT_SETTINGS = (
-        "/var/packages/SynoSubs/var/settings.json",
-        "/var/packages/SynoSubs171/var/settings.json",
-    )
-
-    def import_auto(self):
-        """Пробует прочитать state.json старого пакета SynoSubs (если доступен)."""
-        for path in self.IMPORT_PATHS:
-            try:
-                with open(path, encoding="utf-8") as f:
-                    data = json.load(f)
-            except (OSError, ValueError):
-                continue
-            settings = {}
-            for sp in self.IMPORT_SETTINGS:
-                try:
-                    with open(sp, encoding="utf-8") as f:
-                        settings = json.load(f)
-                    break
-                except (OSError, ValueError):
-                    continue
-            out = self.import_state({"state": data, "settings": settings, "auto": True})
-            if out.get("imported_sources") or out.get("imported_links"):
-                return out
-        return {"ok": True, "imported_sources": 0, "imported_links": 0,
-                "skipped": 0, "source": "auto", "error": "state.json SynoSubs не найден"}
-
-    def _old_conf(self, data):
-        if not isinstance(data, dict):
-            raise SubscriptionError("импорт: ожидается JSON-объект")
-        conf = data.get("subs_conf") or data.get("conf")
-        if conf is None and isinstance(data.get("sources"), list):
-            # status.json старого агрегатора: sources[] с label/userAgent
-            conf = {"sources": data.get("sources"), "links": data.get("links") or []}
-        conf = conf if conf is not None else data
-        if isinstance(conf, str):
-            try:
-                conf = json.loads(conf)
-            except ValueError as exc:
-                raise SubscriptionError("импорт: subs_conf не JSON") from exc
-        if not isinstance(conf, dict):
-            raise SubscriptionError("импорт: нет subs_conf")
-        return conf
-
-    def import_state(self, body):
-        """Импорт state.json/subs_conf из SynoSubs (или файла пользователя)."""
-        raw = body.get("state") if isinstance(body, dict) and "state" in body else body
-        conf = self._old_conf(raw)
-        src_in = conf.get("sources") if isinstance(conf.get("sources"), list) else []
-        link_in = conf.get("links") if isinstance(conf.get("links"), list) else []
-        settings = {}
-        if isinstance(body, dict) and isinstance(body.get("settings"), dict):
-            settings = body["settings"]
-        imported_s, imported_l, skipped = 0, 0, 0
-        with self.lock:
-            existing_urls = {s.get("url") for s in self.subs.conf["sources"]}
-            used_ids = {s.get("id") for s in self.subs.conf["sources"]}
-            for item in src_in[:subs.MAX_SOURCES]:
-                if len(self.subs.conf["sources"]) >= subs.MAX_SOURCES:
-                    break
-                try:
-                    if isinstance(item, dict):
-                        item = dict(item)
-                        item.setdefault("name", item.get("label") or item.get("id") or "Source")
-                        item.setdefault("ua", item.get("userAgent") or item.get("ua") or "")
-                        item["enabled"] = bool(item.get("enabled", not item.get("skipped", False)))
-                    src = subs.clean_source(item)
-                except (ValueError, TypeError):
-                    skipped += 1
-                    continue
-                if src["url"] in existing_urls:
-                    skipped += 1
-                    continue
-                old_id = str(item.get("id", "")) if isinstance(item, dict) else ""
-                if old_id and old_id not in used_ids and len(old_id) <= 32:
-                    src["id"] = old_id
-                self.subs.conf["sources"].append(src)
-                existing_urls.add(src["url"])
-                used_ids.add(src["id"])
-                imported_s += 1
-            existing_tokens = {l.get("token") for l in self.subs.conf["links"]}
-            for item in link_in[:subs.MAX_LINKS]:
-                if len(self.subs.conf["links"]) >= subs.MAX_LINKS:
-                    break
-                if not isinstance(item, dict):
-                    skipped += 1
-                    continue
-                try:
-                    old = {"token": item.get("token"), "created": item.get("created")}
-                    link = subs.new_link({"name": item.get("name", ""),
-                                          "enabled": bool(item.get("enabled", True))}, old)
-                except (ValueError, TypeError):
-                    skipped += 1
-                    continue
-                if not link.get("token") or link["token"] in existing_tokens:
-                    skipped += 1
-                    continue
-                self.subs.conf["links"].append(link)
-                existing_tokens.add(link["token"])
-                imported_l += 1
-            if settings.get("public_base_url") and not self.settings().get("public_base_url"):
-                try:
-                    self.store.set_setting("subs.public_base", clean_base_url(settings["public_base_url"]))
-                except ValueError:
-                    skipped += 1
-            # кэш старого пакета не переносим: узлы перепроверятся Xray
-            self.subs.state = {"nodes": [], "sources": {}, "checked": 0, "error": None}
-            self.subs.save_conf()
-            self.subs.save_state()
-        if imported_s or imported_l:
-            self._wake.set()
-        return {"ok": True, "imported_sources": imported_s, "imported_links": imported_l,
-                "skipped": skipped, "source": "auto" if body.get("auto") else "file"}
-
-    # ── публичная выдача ────────────────────────────────────────────
     def public_subscription(self, token, query):
         link = self.subs.link_by_token(token)
         if not link or not link.get("enabled", True):
