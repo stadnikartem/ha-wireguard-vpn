@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Root-помощник SynoVPN.
+"""Root-помощник WireGuard VPN.
 
 Слушает Unix-сокет, проверяет SO_PEERCRED (только пакетный пользователь
-SynoVPN или root), принимает фиксированный набор команд, применяет только
+WireGuard VPN или root), принимает фиксированный набор команд, применяет только
 валидированный снимок var/apply.json и пишет аудит каждого вызова.
 """
 import grp
@@ -29,7 +29,7 @@ VAR = Path(os.environ.get("SYNOPKG_PKGVAR") or (PKG / "var"))
 SOCK = VAR / "helper.sock"
 APPLY = VAR / "apply.json"
 AUDIT = VAR / "helper-audit.log"
-LOG = logging.getLogger("synovpn-helper")
+LOG = logging.getLogger("wireguard-helper")
 MAX_REQ = 64 * 1024
 ZERO_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 ALLOWED_CMDS = {"ping", "status", "apply", "start", "stop", "restart", "diagnose", "self-exit",
@@ -63,14 +63,14 @@ def setup_logging():
 
 def group_id():
     try:
-        return grp.getgrnam("SynoVPN").gr_gid
+        return grp.getgrnam("WireGuard VPN").gr_gid
     except KeyError:
         return 0
 
 
 def pkg_uid():
     try:
-        return pwd.getpwnam("SynoVPN").pw_uid
+        return pwd.getpwnam("WireGuard VPN").pw_uid
     except KeyError:
         return -1
 
@@ -124,7 +124,7 @@ def read_snapshot(require_owner=True):
 
 def default_snapshot():
     return {"rev": 0, "running": False,
-            "iface": {"name": "synovpn0", "port": 51821, "subnet": "10.41.41.0/24",
+            "iface": {"name": "wgvpn0", "port": 51821, "subnet": "10.41.41.0/24",
                       "address": "10.41.41.1", "mtu": 1420, "private_key": ZERO_KEY,
                       "nat": True, "lan_routes": [], "keepalive": 25},
             "peers": []}
@@ -143,14 +143,14 @@ def handle(req, uid, pid):
         return {"ok": True, "bye": True}
     if cmd == "service-restart":
         # Новый код пакета уже распакован; systemd перезапустит helper.
-        subprocess.Popen(["systemctl", "restart", "pkg-synovpn-helper.service"],
+        subprocess.Popen(["systemctl", "restart", "wireguard-vpn-helper.service"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
         return {"ok": True, "restarting": True}
     if cmd == "shutdown":
         # Удаление пакета: убрать сеть, отключить и остановить unit.
         try:
-            subprocess.run(["systemctl", "disable", "pkg-synovpn-helper.service"],
+            subprocess.run(["systemctl", "disable", "wireguard-vpn-helper.service"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
         except (OSError, subprocess.SubprocessError):
             pass
@@ -160,7 +160,7 @@ def handle(req, uid, pid):
         except OSError:
             pass
         threading.Timer(0.5, lambda: subprocess.Popen(
-            ["systemctl", "stop", "pkg-synovpn-helper.service"],
+            ["systemctl", "stop", "wireguard-vpn-helper.service"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)).start()
         threading.Timer(2.0, lambda: os._exit(0)).start()
         return {"ok": True, "shutdown": True}
@@ -271,7 +271,7 @@ def main():
     os.umask(0o027)
     setup_logging()
     if "--cleanup" in sys.argv:
-        LOG.info("уборка сети SynoVPN")
+        LOG.info("уборка сети WireGuard VPN")
         wgcore.cleanup_all()
         return 0
     VAR.mkdir(parents=True, exist_ok=True)

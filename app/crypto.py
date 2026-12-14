@@ -1,10 +1,10 @@
-"""AES-256-GCM и хранилище секретов SynoVPN.
+"""AES-256-GCM и хранилище секретов WireGuard VPN.
 
 Стандартная библиотека Python не содержит AES, а pip-зависимостей в пакете
 быть не должно, поэтому здесь компактная, но полная реализация AES-256-GCM.
 Корректность проверяется тестами на векторах NIST (tests/test_crypto.py).
 Шифрование используется только для приватных ключей клиентов в SQLite:
-файл ключа (var/secrets.key, 0400) лежит рядом с БД и принадлежит пакетному
+файл ключа (var/secret.key, 0400) лежит рядом с БД и принадлежит пакетному
 пользователю, поэтому это защита от утечки бэкапа/копии БД, а не от root.
 """
 import base64
@@ -233,7 +233,7 @@ class SecretBox:
 
     def __init__(self, var_dir):
         self.var = Path(var_dir)
-        self.path = self.var / "secrets.key"
+        self.path = self.var / "secret.key"
         self._key = self._load_or_create()
 
     def _load_or_create(self):
@@ -257,12 +257,12 @@ class SecretBox:
             pass
         return key
 
-    def encrypt(self, value, aad=b"synovpn/1"):
+    def encrypt(self, value, aad=b"wireguard/1"):
         if not isinstance(value, str) or not value:
             return None
         return base64.b64encode(aes_gcm_encrypt(self._key, value.encode(), aad)).decode()
 
-    def decrypt(self, token, aad=b"synovpn/1"):
+    def decrypt(self, token, aad=b"wireguard/1"):
         if not token:
             return None
         return aes_gcm_decrypt(self._key, base64.b64decode(token), aad).decode()

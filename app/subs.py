@@ -1,5 +1,5 @@
 """
-SynoVPN Subscriptions — агрегатор подписок VPN внутри SynoVPN (на основе SynoSubs).
+WireGuard VPN Subscriptions — агрегатор подписок VPN внутри WireGuard VPN (на основе SynoSubs).
 
   подписки провайдеров ──► панель: скачать (свой User-Agent и HWID), разобрать, проверить каждый сервер
                                    реальным запросом через Xray ──► живые серверы
@@ -27,9 +27,9 @@ import urllib.request
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-XRAY_BIN = os.environ.get("SYNOVPN_XRAY") or os.path.join(os.path.dirname(_HERE), "bin", "xray")
-PROBE_URL = os.environ.get("SYNOVPN_SUBS_PROBE", "https://www.gstatic.com/generate_204")
-INTERVAL = int(os.environ.get("SYNOVPN_SUBS_INTERVAL") or 15 * 60)
+XRAY_BIN = os.environ.get("XRAY_BIN_PATH") or os.path.join(os.path.dirname(_HERE), "bin", "xray")
+PROBE_URL = os.environ.get("SUBS_PROBE_URL", "https://www.gstatic.com/generate_204")
+INTERVAL = int(os.environ.get("SUBS_INTERVAL") or 15 * 60)
 MAX_SOURCES = 20
 MAX_LINKS = 50
 MAX_NODES = 300                # всего серверов после склейки
@@ -445,7 +445,7 @@ def clean_source(d, old=None):
         raise ValueError("HWID: 10–64 символа — латиница, цифры, = и -")
     out = {"id": old.get("id") or secrets.token_hex(4), "name": name, "url": url, "ua": ua, "hwid": hwid,
            "enabled": bool(d.get("enabled", old.get("enabled", True)))}
-    for k, default in (("os", "Android"), ("osver", "14"), ("model", "SynoVPN")):
+    for k, default in (("os", "Android"), ("osver", "14"), ("model", "WireGuard VPN")):
         v = d.get(k, old.get(k))
         v = str(v).strip() if v is not None else default
         if not HDR_RE.match(v):
@@ -467,7 +467,7 @@ def _userinfo(h):
 def fetch(src):
     headers = {"User-Agent": src["ua"], "Accept": "*/*", "x-hwid": src["hwid"],
                "x-device-os": src.get("os") or "Android", "x-ver-os": src.get("osver") or "14",
-               "x-device-model": src.get("model") or "SynoVPN", "Accept-Language": "ru-RU,ru;q=0.9"}
+               "x-device-model": src.get("model") or "WireGuard VPN", "Accept-Language": "ru-RU,ru;q=0.9"}
     req = urllib.request.Request(src["url"], headers=headers)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
@@ -608,7 +608,7 @@ def _check_group(nodes, workdir, out):
 def check_nodes(nodes, workdir):
     """[(ключ, узел)] -> {ключ: мс | None (не отвечает) | "config" (Xray не принял)}."""
     if not os.access(XRAY_BIN, os.X_OK):
-        raise ValueError("Xray не найден — переустановите SynoVPN")
+        raise ValueError("Xray не найден — переустановите WireGuard VPN")
     os.makedirs(workdir, mode=0o700, exist_ok=True)
     out = {}
     for i in range(0, len(nodes), BATCH):

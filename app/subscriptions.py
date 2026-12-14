@@ -1,4 +1,4 @@
-"""Подписки VPN в SynoVPN: источники, проверка Xray и публичная ссылка.
+"""Подписки VPN в WireGuard VPN: источники, проверка Xray и публичная ссылка.
 
 Ядро разбора/проверки — `subs.py` (на основе SynoSubs). Настройки и кэш
 хранятся в SQLite в зашифрованном виде (settings + SecretBox), а не в JSON.
@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import subs
 
-LOG = logging.getLogger("synovpn.subs")
+LOG = logging.getLogger("wireguard.subs")
 
 MAX_BASE = 500
 

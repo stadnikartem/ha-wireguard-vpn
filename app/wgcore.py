@@ -1,4 +1,4 @@
-"""Привилегированная часть SynoVPN: wireguard-go, TUN, адреса, iptables.
+"""Привилегированная часть WireGuard VPN: wireguard-go, TUN, адреса, iptables.
 
 Модуль импортируется и helper'ом (root), и тестами. Все внешние команды
 запускаются списком аргументов, без shell, только с валидированными значениями.
@@ -24,12 +24,12 @@ PKG = APP.parent
 BIN = str(PKG / "bin" / "wireguard-go")
 VAR = Path(os.environ.get("SYNOPKG_PKGVAR") or (PKG / "var"))
 RUN = Path("/var/run/wireguard")
-FWD_CHAIN = "SYNOVPN-FWD"
-NAT_CHAIN = "SYNOVPN-NAT"
-FWD_COMMENT = "synovpn-fwd"
-NAT_COMMENT = "synovpn-nat"
-IFIACE_RE = re.compile(r"^synovpn[0-9]*$")
-LOG = logging.getLogger("synovpn.wgcore")
+FWD_CHAIN = "WGVPN-FWD"
+NAT_CHAIN = "WGVPN-NAT"
+FWD_COMMENT = "wireguard-fwd"
+NAT_COMMENT = "wireguard-nat"
+IFIACE_RE = re.compile(r"^wireguard[0-9]*$")
+LOG = logging.getLogger("wireguard.wgcore")
 
 
 class ApplyError(Exception):
@@ -116,7 +116,7 @@ def normalize_snapshot(snap):
     iface = snap.get("iface")
     if not isinstance(iface, dict):
         raise ApplyError("bad_snapshot", "В снимке нет iface")
-    name = validate.iface(iface.get("name") or "synovpn0")
+    name = validate.iface(iface.get("name") or "wgvpn0")
     net = validate.network(iface.get("subnet"))
     address = validate.address_in(iface.get("address"), net)
     port = validate.port(iface.get("port"))
@@ -251,11 +251,9 @@ def _saved_rules(table=None):
 
 def _jump_exists(parent, table, chain):
     if parent == "FORWARD":
-        out = _saved_rules("filter")
-        return ("-A FORWARD -j DEFAULT_FORWARD" in out
-                and f"-A DEFAULT_FORWARD -j {chain}" in out)
+        return f"-A FORWARD -j {chain}" in _saved_rules("filter")
     if parent == "POSTROUTING":
-        return f"-A DEFAULT_POSTROUTING -j {chain}" in _saved_rules("nat")
+        return f"-A POSTROUTING -j {chain}" in _saved_rules("nat")
     return ipt(["-C", parent, "-j", chain], table=table, check=False).returncode == 0
 
 
@@ -532,8 +530,8 @@ class Server:
 
 
 def cleanup_all():
-    """Идемпотентная уборка: интерфейс synovpn*, свои цепочки и сокеты."""
-    for link in Path("/sys/class/net").glob("synovpn*"):
+    """Идемпотентная уборка: интерфейс wireguard*, свои цепочки и сокеты."""
+    for link in Path("/sys/class/net").glob("wireguard*"):
         name = link.name
         if IFIACE_RE.match(name):
             ip("link", "del", name, check=False)
@@ -549,7 +547,7 @@ def cleanup_all():
                 os.kill(int(entry.name), signal.SIGTERM)
             except OSError:
                 pass
-    for f in (RUN.glob("synovpn*.sock") if RUN.exists() else []):
+    for f in (RUN.glob("wireguard*.sock") if RUN.exists() else []):
         try:
             f.unlink()
         except OSError:
@@ -566,7 +564,7 @@ def diagnose(snap=None):
     def add(cid, ok, detail=""):
         checks.append({"id": cid, "ok": bool(ok), "detail": detail})
 
-    name = (snap or {}).get("iface", {}).get("name") or "synovpn0"
+    name = (snap or {}).get("iface", {}).get("name") or "wgvpn0"
     add("wg_binary", os.path.isfile(BIN) and os.access(BIN, os.X_OK), wireguard_version() or "не найден")
     try:
         ensure_tun()

@@ -27,7 +27,7 @@
     if (!token) {
       try {
         const top = window.top;
-        if (top && top.SYNOVPN_TOKEN) token = top.SYNOVPN_TOKEN;
+        if (top && top.WGVPN_TOKEN) token = top.WGVPN_TOKEN;
         else if (top && top.SYNO && top.SYNO.SDS && top.SYNO.SDS.Session
                  && typeof top.SYNO.SDS.Session.getSynoToken === "function") {
           token = top.SYNO.SDS.Session.getSynoToken() || "";
@@ -85,7 +85,7 @@
     opts = opts || {};
     const headers = { "Accept": "application/json" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-    if (opts.csrf && S.auth && S.auth.csrf) headers["X-SynoVPN-CSRF"] = S.auth.csrf;
+    if (opts.csrf && S.auth && S.auth.csrf) headers["X-WireGuard-CSRF"] = S.auth.csrf;
     if (SYN_TOKEN) headers["X-Syno-Token"] = SYN_TOKEN;
     let res;
     try {
@@ -228,7 +228,7 @@
           <nav class="nav">
             ${nav.map(([id, label, ic]) => `<a class="nav-item" href="#/${id}" data-nav="${id}">${icon(ic)}<span>${esc(t(label))}</span></a>`).join("")}
             <a class="nav-item" href="#/wizard" data-nav="wizard">${icon("wizard")}<span>${esc(t("nav.wizard"))}</span></a>
-          </nav>
+          </nav><div class="sidebar-actions"><button class="icon-btn" id="lang-btn" type="button" title="RU/EN">${I18N.lang === "ru" ? "EN" : "RU"}</button><button class="icon-btn" id="theme-btn" type="button" title="${esc(t("settings.theme"))}">◐</button></div>
           <div class="sidebar-foot">
             <span class="muted tiny">WireGuard VPN 1.0</span>
             <span class="muted tiny">Home Assistant 7.2+</span>
@@ -242,8 +242,6 @@
             <span class="conn" id="conn" title="SSE"><span class="conn-dot"></span></span>
             <div class="status-pill" id="status-pill"></div>
             <span class="user" id="user-name">${esc(S.auth ? S.auth.user : "")}</span>
-            <button class="icon-btn" id="lang-btn" type="button" title="RU/EN">${I18N.lang === "ru" ? "EN" : "RU"}</button>
-            <button class="icon-btn" id="theme-btn" type="button" title="${esc(t("settings.theme"))}">◐</button>
           </header>
           <main class="view" id="view"></main>
         </div>
@@ -332,7 +330,7 @@
   }
 
   function helperSetupHtml() {
-    const cmd = "sudo systemctl enable pkg-synovpn-helper.service && sudo systemctl restart pkg-synovpn-helper.service";
+    const cmd = "sudo systemctl enable wireguard-vpn-helper.service && sudo systemctl restart wireguard-vpn-helper.service";
     return `<div class="banner err helper-setup">
       ${icon("alert")}
       <div class="helper-setup-body">
@@ -954,7 +952,7 @@
         <form class="card pad form" data-form="server">
           <div class="card-head"><h2>${esc(t("server.form"))}</h2></div>
           <div class="grid two">
-            <label>${esc(t("server.iface"))}<input name="name" value="${esc(s.name || "synovpn0")}" pattern="[a-z][a-z0-9]{0,14}"></label>
+            <label>${esc(t("server.iface"))}<input name="name" value="${esc(s.name || "wgvpn0")}" pattern="[a-z][a-z0-9]{0,14}"></label>
             <label>${esc(t("server.port"))}<input name="port" type="number" min="1" max="65535" value="${esc(s.port || 51821)}"></label>
             <label>${esc(t("server.subnet"))}<input name="subnet" value="${esc(s.subnet || "")}" placeholder="10.40.40.0/24"></label>
             <label>${esc(t("server.address"))}<input name="address" value="${esc(s.address || "")}" placeholder="10.40.40.1"></label>
@@ -1598,10 +1596,10 @@
   async function exportClients() {
     const fmt = await chooseExportFormat();
     if (!fmt) return;
-    const res = await fetch(eUrl(`api/export?format=${fmt}`), { headers: { "Accept": "application/json", "X-SynoVPN-CSRF": S.auth.csrf } });
+    const res = await fetch(eUrl(`api/export?format=${fmt}`), { headers: { "Accept": "application/json", "X-WireGuard-CSRF": S.auth.csrf } });
     if (!res.ok) throw new ApiError(res.status, "export", t("err.internal"));
     const blob = await res.blob();
-    downloadBlob(blob, `synovpn-clients.${fmt}`);
+    downloadBlob(blob, `wireguard-clients.${fmt}`);
   }
 
   function chooseExportFormat() {
@@ -1623,7 +1621,7 @@
   async function downloadBackup() {
     const keys = document.getElementById("backup-keys") && document.getElementById("backup-keys").checked;
     const data = await request("api/backup", { method: "POST", csrf: true, body: { include_secrets: !!keys } });
-    downloadBlob(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }), `synovpn-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadBlob(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }), `wireguard-backup-${new Date().toISOString().slice(0, 10)}.json`);
     toast(t("success"), "success");
   }
 
@@ -1742,7 +1740,7 @@
 
   function downloadLogs() {
     const text = S.logs.lines.join("\n");
-    downloadBlob(new Blob([text], { type: "text/plain" }), `synovpn-${S.logs.source}.log`);
+    downloadBlob(new Blob([text], { type: "text/plain" }), `wireguard-${S.logs.source}.log`);
   }
 
   // ── после рендера ───────────────────────────────────────────────────

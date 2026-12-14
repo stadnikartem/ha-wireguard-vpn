@@ -1,4 +1,4 @@
-"""REST API SynoVPN: клиенты, сервер, статистика, диагностика, бэкап."""
+"""REST API WireGuard VPN: клиенты, сервер, статистика, диагностика, бэкап."""
 import base64
 import csv
 import hashlib
@@ -24,7 +24,7 @@ import wgcore
 from helperclient import HelperError, hexkey
 from store import Conflict, jdump
 
-LOG = logging.getLogger("synovpn.api")
+LOG = logging.getLogger("wireguard.api")
 
 RANGES = {"1h": 3600, "24h": 86400, "7d": 604800, "30d": 2592000}
 
@@ -182,7 +182,7 @@ class Api:
     def dispatch(self, method, path, query, body, user, remote, allow_secrets=False, sid="",
                  base_url=""):
         self._tls.sid = sid
-        self._tls.base_url = base_url or "http://127.0.0.1:8788/synovpn"
+        self._tls.base_url = base_url or "http://127.0.0.1:8788/"
         if method in ("POST", "PUT", "PATCH", "DELETE"):
             self._rate(user)
         parts = [p for p in path.split("/") if p]
@@ -817,8 +817,8 @@ class Api:
                     row[k] = ",".join(row[k] or [])
                 w.writerow(row)
             return {"__file__": out.getvalue().encode("utf-8-sig"), "content_type": "text/csv; charset=utf-8",
-                    "filename": "synovpn-clients.csv"}
-        data = {"format": "synovpn-export", "version": 1, "created_at": int(time.time()),
+                    "filename": "wireguard-clients.csv"}
+        data = {"format": "wireguard-export", "version": 1, "created_at": int(time.time()),
                 "server": self._srv(), "clients": clients, "include_secrets": bool(keys)}
         data["checksum"] = checksum(data)
         return data
@@ -885,8 +885,8 @@ class Api:
 
     def _restore(self, body, user, remote):
         data = body.get("data") if isinstance(body.get("data"), dict) else body
-        if not isinstance(data, dict) or data.get("format") != "synovpn-backup":
-            raise ApiError(400, "bad_backup", "Это не файл резервной копии SynoVPN")
+        if not isinstance(data, dict) or data.get("format") not in ("synovpn-backup", "wireguard-backup"):
+            raise ApiError(400, "bad_backup", "Это не файл резервной копии WireGuard VPN")
         if data.get("checksum") and not hmac.compare_digest(str(data["checksum"]), checksum(data)):
             raise ApiError(400, "bad_checksum", "Контрольная сумма бэкапа не совпала — файл повреждён")
         try:
@@ -925,7 +925,7 @@ class Api:
             if not m:
                 continue
             dev = re.search(r"\bdev (\S+)", line)
-            if dev and dev.group(1).startswith("synovpn"):
+            if dev and dev.group(1).startswith("wgvpn"):
                 continue
             try:
                 net = ipaddress.ip_network(m.group(1), strict=False)
@@ -959,7 +959,7 @@ class Api:
                 dev = re.search(r"\bdev (\S+)", line)
                 name = dev.group(1) if dev else ""
                 net = ipaddress.ip_network(m.group(1), strict=False)
-                if name.startswith("synovpn") or name in ("lo", "docker0") or name.startswith("docker"):
+                if name.startswith("wgvpn") or name in ("lo", "docker0") or name.startswith("docker"):
                     continue
                 if net in (ipaddress.ip_network("169.254.0.0/16"),):
                     continue
@@ -1030,7 +1030,7 @@ class Api:
         except (TypeError, ValueError):
             lines = 200
         needle = (query.get("q") or [""])[0].lower()
-        files = {"server": self.var / "synovpn.log", "helper": self.var / "helper.log",
+        files = {"server": self.var / "panel.log", "helper": self.var / "helper.log",
                  "wireguard": self.var / "wireguard.log", "audit": self.var / "helper-audit.log"}
         path = files.get(source)
         if not path:

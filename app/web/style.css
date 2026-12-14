@@ -1,4 +1,4 @@
-/* SynoVPN 1.0 — панель DSM. Без внешних шрифтов и CDN. */
+/* WireGuard VPN — панель. Без внешних шрифтов и CDN. */
 :root {
   --bg: #0e0f12;
   --bg-2: #0e0f12;
@@ -365,4 +365,30 @@ pre.log { background: #0e0f12; color: #d7e3f4; border-radius: var(--radius-sm); 
   background: var(--panel); color: var(--text); border: 1px dashed var(--err);
   border-radius: var(--radius-sm); padding: 9px 11px; font-size: 12px; white-space: pre-wrap;
   word-break: break-all; margin: 8px 0;
+}
+
+/* HA panel: горизонтальная навигация сверху */
+.shell{flex-direction:column;height:100vh;}
+.sidebar{width:100%;flex:0 0 auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:6px 10px;gap:10px;overflow-x:auto;}
+.brand{padding:0 10px 0 4px;flex:0 0 auto;}
+.brand-mark svg{width:26px;height:26px;}
+.brand-text small{display:none;}
+.nav{flex-direction:row;gap:2px;flex:1;overflow-x:auto;}
+.nav-item{padding:7px 10px;white-space:nowrap;}
+.nav-item .ic{width:16px;height:16px;}
+.sidebar-foot{display:none;}
+.content{width:100%;}
+@media(max-width:900px){.sidebar{position:static!important;transform:none!important;width:100%!important;}.menu-btn{display:none!important;}}
+
+.topbar{display:none!important;}
+.sidebar-actions{margin-left:auto;display:flex;align-items:center;gap:4px;flex:0 0 auto;}
+
+/* светлая тема (переключатель темы) */
+html[data-theme="light"]{
+  --bg:#f5f5f7; --bg-2:#ececf0; --panel:#ffffff; --panel-2:#f7f7fa;
+  --text:#1c1c1e; --muted:#6b6b73; --line:#e2e2e8; --line-2:#cfcfd6;
+  --primary:#3f9cff; --primary-2:#1b7fe0; --primary-soft:#e3f0ff;
+  --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7;
+  --err:#b91c1c; --err-soft:#fee2e2; --rx:#3f9cff; --tx:#059669;
+  --shadow:0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.08);
 }

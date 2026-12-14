@@ -1,11 +1,11 @@
-"""Сэмплер WireGuard и шина событий SSE для SynoVPN."""
+"""Сэмплер WireGuard и шина событий SSE для WireGuard VPN."""
 import json
 import logging
 import queue
 import threading
 import time
 
-LOG = logging.getLogger("synovpn.live")
+LOG = logging.getLogger("wireguard.live")
 
 
 def empty_live():
@@ -25,7 +25,7 @@ class Live:
         self.thread = None
         self.clients = {}
         self.totals = store.totals_all()
-        self.server = {"running": False, "helper_ok": False, "iface": "synovpn0", "uptime": 0,
+        self.server = {"running": False, "helper_ok": False, "iface": "wgvpn0", "uptime": 0,
                        "listen_port": None, "started_at": 0, "error": ""}
         self.last_audit_id = 0
         self.last_persist = 0

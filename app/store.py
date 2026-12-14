@@ -1,4 +1,4 @@
-"""SQLite-хранилище SynoVPN: единственный источник истины.
+"""SQLite-хранилище WireGuard VPN: единственный источник истины.
 
 Схема версионируется, миграции идемпотентны. Старый config.json (0.1.x)
 импортируется транзакционно один раз, исходник сохраняется как config.json.bak.
@@ -60,7 +60,7 @@ class Store:
         self.var = Path(var_dir)
         self.box = box
         self.seed_path = Path(seed_path) if seed_path else None
-        self.db_path = self.var / "synovpn.db"
+        self.db_path = self.var / "wireguard.db"
         self._local = threading.local()
         self.write_lock = threading.RLock()
 
@@ -195,7 +195,7 @@ class Store:
                 "INSERT INTO interfaces(id,name,port,subnet,address,mtu,dns,endpoint,nat,autostart,"
                 "keepalive,lan_routes,private_key_enc,public_key,enabled,created_at,updated_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                ("wg0", "synovpn0", 51821, "10.41.41.0/24", "10.41.41.1", 1420, "[]", "", 1, 1, 25,
+                ("wg0", "wgvpn0", 51821, "10.41.41.0/24", "10.41.41.1", 1420, "[]", "", 1, 1, 25,
                  "[]", self.box.encrypt(private_key, b"interface/wg0") if self.box else private_key,
                  public_key, 0, now(), now()))
 
@@ -246,7 +246,7 @@ class Store:
                 "INSERT INTO interfaces(id,name,port,subnet,address,mtu,dns,endpoint,nat,autostart,"
                 "keepalive,lan_routes,private_key_enc,public_key,enabled,created_at,updated_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (iface_id, validate.iface(server.get("interface") or "synovpn0"),
+                (iface_id, validate.iface(server.get("interface") or "wgvpn0"),
                  int(server.get("port") or 51821), str(subnet), str(address),
                  int(server.get("mtu") or 1420), jdump(validate.dns_list(server.get("dns"))),
                  str(server.get("endpoint") or ""), 1, 1, 25, "[]",
@@ -607,7 +607,7 @@ class Store:
                 item["psk"] = self.client_secret(c["id"], "psk")
             clients.append(item)
         data = {
-            "format": "synovpn-backup", "version": 1, "schema": SCHEMA_VERSION,
+            "format": "wireguard-backup", "version": 1, "schema": SCHEMA_VERSION,
             "created_at": now(), "interface": iface, "clients": clients,
             "settings": {k: v for k, v in self.settings().items() if k not in
                          ("last_apply_error", "last_apply_at", "installed_at")},
@@ -618,8 +618,8 @@ class Store:
         return data
 
     def import_backup(self, data, private_key=None, psk_map=None):
-        if data.get("format") != "synovpn-backup" or not isinstance(data.get("interface"), dict):
-            raise Conflict("bad_backup", "Это не файл резервной копии SynoVPN")
+        if data.get("format") not in ("synovpn-backup", "wireguard-backup") or not isinstance(data.get("interface"), dict):
+            raise Conflict("bad_backup", "Это не файл резервной копии WireGuard VPN")
         iface = data["interface"]
         old_private = self.server_private_key()
         subnet = validate.network(iface.get("subnet"))
@@ -695,7 +695,7 @@ class Store:
                 "INSERT INTO interfaces(id,name,port,subnet,address,mtu,dns,endpoint,nat,autostart,"
                 "keepalive,lan_routes,private_key_enc,public_key,enabled,created_at,updated_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                ("wg0", "synovpn0", 51821, "10.41.41.0/24", "10.41.41.1", 1420, "[]", "", 1, 1, 25,
+                ("wg0", "wgvpn0", 51821, "10.41.41.0/24", "10.41.41.1", 1420, "[]", "", 1, 1, 25,
                  "[]", (self.box.encrypt(private_key, b"interface/wg0") if self.box else private_key),
                  public_key, 0, now(), now()))
         self.set_setting("wizard_done", "0")

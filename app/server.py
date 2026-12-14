@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SynoVPN 1.0 — HTTP-сервер панели DSM (пакетный пользователь).
+"""WireGuard VPN 1.0 — HTTP-сервер панели DSM (пакетный пользователь).
 
 Проверяет сессию DSM на каждом запросе, требует CSRF-заголовок для мутаций,
 отдаёт статику, REST API и SSE. Все привилегированные операции — через helper.
@@ -45,7 +45,7 @@ BIND = "0.0.0.0"
 DSM_HTTPS = "https://127.0.0.1:5001"
 DSM_HTTP = "http://127.0.0.1:5000"
 STATIC = APP / "web"
-LOG = logging.getLogger("synovpn")
+LOG = logging.getLogger("wireguard")
 MAX_BODY = 5 * 1024 * 1024
 
 BOX = SecretBox(VAR)
@@ -106,7 +106,7 @@ def is_admin(user):
 
 
 def load_secret():
-    path = VAR / "auth.key"
+    path = VAR / "admin.key"
     try:
         raw = bytes.fromhex(path.read_text().strip())
         if len(raw) == 32:
@@ -149,7 +149,7 @@ class BadRequest(Exception):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SynoVPN/" + VERSION
+    server_version = "WireGuard VPN/" + VERSION
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -284,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
         user = "-"
         try:
             if path == "/api/health":
-                self._json(200, {"ok": True, "version": VERSION, "product": "SynoVPN"})
+                self._json(200, {"ok": True, "version": VERSION, "product": "WireGuard VPN"})
                 return
             if path.startswith("/sub/"):
                 if method not in ("GET", "HEAD"):
@@ -341,7 +341,7 @@ class Handler(BaseHTTPRequestHandler):
                     status = 403
                     return
                 user = sess["user"]
-                csrf_header = self.headers.get("X-SynoVPN-CSRF", "")
+                csrf_header = self.headers.get("X-WireGuard-CSRF", "")
                 csrf_ok = bool(csrf_header) and check_csrf(csrf_header, sess["sid"])
                 if method in ("POST", "PUT", "PATCH", "DELETE"):
                     if not csrf_ok or not self._origin_ok():
@@ -353,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
                 scheme = (self.headers.get("X-Forwarded-Proto") or "http").split(",")[0].strip()
                 host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host")
                         or "").split(",")[0].strip()
-                base_url = f"{scheme}://{host}/synovpn" if host else ""
+                base_url = f"{scheme}://{host}" if host else ""
                 result = API.dispatch(method, path, query, body, user,
                                       self.client_address[0], allow_secrets=csrf_ok,
                                       sid=sess["sid"], base_url=base_url)
@@ -448,15 +448,15 @@ class Handler(BaseHTTPRequestHandler):
 def setup_logging():
     VAR.mkdir(parents=True, exist_ok=True)
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
-    fh = logging.handlers.RotatingFileHandler(VAR / "synovpn.log", maxBytes=1_000_000, backupCount=3,
+    fh = logging.handlers.RotatingFileHandler(VAR / "panel.log", maxBytes=1_000_000, backupCount=3,
                                               encoding="utf-8")
     fh.setFormatter(fmt)
     LOG.setLevel(logging.INFO)
     LOG.addHandler(fh)
-    for name in ("synovpn", "synovpn.api", "synovpn.live"):
+    for name in ("wireguard", "wireguard.api", "wireguard.live"):
         logging.getLogger(name).setLevel(logging.INFO)
     try:
-        os.chmod(VAR / "synovpn.log", 0o600)
+        os.chmod(VAR / "panel.log", 0o600)
     except OSError:
         pass
 
@@ -521,11 +521,11 @@ def main():
     srv = ThreadingHTTPServer((BIND, PORT), Handler)
     srv.daemon_threads = True
     srv.request_queue_size = 64
-    LOG.info("SynoVPN %s слушает %s:%s", VERSION, BIND, PORT)
+    LOG.info("WireGuard VPN %s слушает %s:%s", VERSION, BIND, PORT)
     stop = threading.Event()
 
     def shutdown(*_):
-        LOG.info("SynoVPN завершается")
+        LOG.info("WireGuard VPN завершается")
         stop.set()
         API.subs.stop()
         LIVE.halt()
