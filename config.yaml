@@ -1,0 +1,23 @@
+name: WireGuard VPN
+version: "1.1.1"
+slug: wireguard_vpn
+description: SynoVPN panel (native DSM package UI)
+arch:
+  - amd64
+  - aarch64
+host_network: true
+privileged:
+  - NET_ADMIN
+  - NET_RAW
+devices:
+  - /dev/net/tun
+ingress: true
+ingress_port: 8788
+panel_icon: mdi:vpn
+panel_title: VPN
+startup: application
+boot: auto
+options: {}
+schema: {}
+ingress_panel: true
+panel_admin: true
