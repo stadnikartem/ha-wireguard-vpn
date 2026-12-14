@@ -618,7 +618,7 @@ class Store:
         return data
 
     def import_backup(self, data, private_key=None, psk_map=None):
-        if data.get("format") not in ("synovpn-backup", "wireguard-backup") or not isinstance(data.get("interface"), dict):
+        if data.get("format") not in ("wireguard-backup") or not isinstance(data.get("interface"), dict):
             raise Conflict("bad_backup", "Это не файл резервной копии WireGuard VPN")
         iface = data["interface"]
         old_private = self.server_private_key()

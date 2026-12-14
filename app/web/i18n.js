@@ -3,7 +3,7 @@
   const D = {
     ru: {
       app: "WireGuard VPN",
-      tagline: "VPN-сервер на Synology NAS",
+      tagline: "VPN-сервер на Home Assistant",
       "nav.overview": "Обзор",
       "nav.clients": "Клиенты",
       "nav.server": "Сервер",
@@ -141,7 +141,7 @@
       "auth.title": "Нужен вход в Home Assistant",
       "auth.text": "Откройте WireGuard VPN из главного меню Home Assistant или войдите в Home Assistant в этой вкладке. Доступ разрешён только администраторам.",
       "auth.retry": "Проверить снова",
-      "auth.open_dsm": "Открыть Home Assistant",
+      "auth.open": "Открыть Home Assistant",
 
       "dash.title": "Обзор",
       "dash.status.running": "Сервер работает",
@@ -420,7 +420,7 @@
     },
     en: {
       app: "WireGuard VPN",
-      tagline: "VPN server for Synology NAS",
+      tagline: "VPN server for Home Assistant",
       "nav.overview": "Overview",
       "nav.clients": "Clients",
       "nav.server": "Server",
@@ -557,7 +557,7 @@
 
       "auth.title": "Home Assistant login required",
       "auth.text": "Open WireGuard VPN from the Home Assistant main menu or sign in to Home Assistant in this tab. Administrators only.",
-      "auth.open_dsm": "Open Home Assistant",
+      "auth.open": "Open Home Assistant",
       "auth.retry": "Check again",
 
       "dash.title": "Overview",

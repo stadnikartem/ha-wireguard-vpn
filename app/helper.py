@@ -25,7 +25,7 @@ PKG = APP.parent
 sys.path.insert(0, str(APP))
 import wgcore  # noqa: E402
 
-VAR = Path(os.environ.get("SYNOPKG_PKGVAR") or (PKG / "var"))
+VAR = Path(os.environ.get("WGVPN_DATA") or (PKG / "var"))
 SOCK = VAR / "helper.sock"
 APPLY = VAR / "apply.json"
 AUDIT = VAR / "helper-audit.log"
@@ -165,7 +165,7 @@ def handle(req, uid, pid):
         threading.Timer(2.0, lambda: os._exit(0)).start()
         return {"ok": True, "shutdown": True}
     if cmd == "autostart":
-        # DSM создаёт /var/packages/<pkg>/enabled при ручном старте и удаляет
+        # Home Assistant создаёт /var/packages/<pkg>/enabled при ручном старте и удаляет
         # при остановке. Восстанавливаем маркер автозапуска после установки.
         try:
             flag = PKG.parent / "enabled"
@@ -181,7 +181,7 @@ def handle(req, uid, pid):
             return {"ok": True, "jumps": False}
         if snap.get("running"):
             with _apply_lock:
-                # DSM при загрузке/событии интерфейса может пересоздать
+                # Home Assistant при загрузке/событии интерфейса может пересоздать
                 # iptables; возвращаем свои цепочки, NAT и jump-правила.
                 wgcore.network_up(snap)
                 wgcore.ensure_jumps(snap)

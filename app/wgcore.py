@@ -22,7 +22,7 @@ import validate
 APP = Path(__file__).resolve().parent
 PKG = APP.parent
 BIN = str(PKG / "bin" / "wireguard-go")
-VAR = Path(os.environ.get("SYNOPKG_PKGVAR") or (PKG / "var"))
+VAR = Path(os.environ.get("WGVPN_DATA") or (PKG / "var"))
 RUN = Path("/var/run/wireguard")
 FWD_CHAIN = "WGVPN-FWD"
 NAT_CHAIN = "WGVPN-NAT"
@@ -84,7 +84,7 @@ def default_iface():
 
 
 def ensure_tun():
-    """/dev/net/tun не переживает reboot DSM — создаём узел при старте."""
+    """/dev/net/tun не переживает reboot Home Assistant — создаём узел при старте."""
     path = Path("/dev/net/tun")
     if path.exists():
         return
@@ -258,7 +258,7 @@ def _jump_exists(parent, table, chain):
 
 
 def _remove_jump(parent, table, chain):
-    # xt_comment в DSM нет, поэтому маркер — уникальное имя цепочки.
+    # xt_comment в Home Assistant нет, поэтому маркер — уникальное имя цепочки.
     for _ in range(10):
         if not _jump_exists(parent, table, chain):
             return
@@ -427,7 +427,7 @@ class Server:
         ip("addr", "add", f"{snap['iface']['address']}/{prefix}", "dev", self.iface)
         ip("link", "set", "mtu", str(snap["iface"]["mtu"]), "up", "dev", self.iface)
         network_up(snap)
-        # DSM перестраивает FORWARD при событии интерфейса и может снять hook;
+        # Home Assistant перестраивает FORWARD при событии интерфейса и может снять hook;
         # через секунду возвращаем свои jump-правила.
         time.sleep(1.0)
         ensure_jumps(snap)

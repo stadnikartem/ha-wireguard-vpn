@@ -7,7 +7,7 @@ WireGuard VPN Subscriptions — агрегатор подписок VPN внут
   ?format=plain ──► тот же список текстом.
 
   • Проверка идёт временным Xray с HTTP-входами на 127.0.0.1 — наружу ничего не открывается.
-  • Пакет слушает только loopback; наружу его отдаёт nginx DSM (см. nginx/synosubs.conf).
+  • Пакет слушает только loopback; наружу его отдаёт nginx Home Assistant (см. nginx/synosubs.conf).
 """
 import base64
 import concurrent.futures

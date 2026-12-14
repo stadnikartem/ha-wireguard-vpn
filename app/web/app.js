@@ -188,7 +188,7 @@
           <h1>${esc(t("auth.title"))}</h1>
           <p>${esc(t("auth.text"))}</p>
           <div class="row gap" style="justify-content:center;">
-            <a class="btn primary" href="/webman/index.cgi" target="_top">${esc(t("auth.open_dsm"))}</a>
+            <a class="btn primary" href="/" target="_top">${esc(t("auth.open"))}</a>
             <button class="btn" id="auth-retry">${esc(t("auth.retry"))}</button>
           </div>
         </div>

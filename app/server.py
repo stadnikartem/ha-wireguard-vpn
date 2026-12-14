@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""WireGuard VPN 1.0 — HTTP-сервер панели DSM (пакетный пользователь).
+"""WireGuard VPN 1.0 — HTTP-сервер панели Home Assistant (пакетный пользователь).
 
-Проверяет сессию DSM на каждом запросе, требует CSRF-заголовок для мутаций,
+Проверяет сессию Home Assistant на каждом запросе, требует CSRF-заголовок для мутаций,
 отдаёт статику, REST API и SSE. Все привилегированные операции — через helper.
 """
 import base64
@@ -39,11 +39,11 @@ from helperclient import HelperClient, HelperError, hexkey  # noqa: E402
 from live import Live  # noqa: E402
 
 VERSION = "1.1.1"
-VAR = Path(os.environ.get("SYNOPKG_PKGVAR") or (PKG / "var"))
-PORT = int(os.environ.get("SYNOVPN_PORT") or 8788)
+VAR = Path(os.environ.get("WGVPN_DATA") or (PKG / "var"))
+PORT = int(os.environ.get("WGVPN_PORT") or 8788)
 BIND = "0.0.0.0"
-DSM_HTTPS = "https://127.0.0.1:5001"
-DSM_HTTP = "http://127.0.0.1:5000"
+Home Assistant_HTTPS = "https://127.0.0.1:5001"
+Home Assistant_HTTP = "http://127.0.0.1:5000"
 STATIC = APP / "web"
 LOG = logging.getLogger("wireguard")
 MAX_BODY = 5 * 1024 * 1024
@@ -58,8 +58,8 @@ ADMIN_CACHE = {}
 ADMIN_LOCK = threading.Lock()
 
 
-# ── сессия DSM ────────────────────────────────────────────────────────────
-def _dsm_call(base, sid, token=""):
+# ── сессия Home Assistant ────────────────────────────────────────────────────────────
+def _legacy_call(base, sid, token=""):
     url = (base + "/webapi/entry.cgi?api=SYNO.Core.NormalUser&version=1&method=get&_sid="
            + urllib.parse.quote(sid))
     req = urllib.request.Request(url)
@@ -76,12 +76,12 @@ def _dsm_call(base, sid, token=""):
     return str((data.get("data") or {}).get("username") or "")
 
 
-def dsm_user(sid, token=""):
+def legacy_user(sid, token=""):
     if not sid or len(sid) > 512:
         return ""
-    for base in (DSM_HTTPS, DSM_HTTP):
+    for base in (Home Assistant_HTTPS, Home Assistant_HTTP):
         try:
-            user = _dsm_call(base, sid, token)
+            user = _legacy_call(base, sid, token)
             if user:
                 return user
         except (urllib.error.URLError, OSError, ValueError):
@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
                 sess = self._session()
                 if not sess:
                     self._json(200 if path == "/api/auth" else 401,
-                               {"authed": False, "error": "Нет сессии DSM", "code": "no_session"})
+                               {"authed": False, "error": "Нет сессии Home Assistant", "code": "no_session"})
                     return
                 if not sess["admin"]:
                     self._json(403 if path != "/api/auth" else 200,
@@ -321,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/events":
                 sess = self._session()
                 if not sess:
-                    self._error(401, "no_session", "Нет сессии DSM")
+                    self._error(401, "no_session", "Нет сессии Home Assistant")
                     return
                 if not sess["admin"]:
                     self._error(403, "forbidden", "Нужна группа administrators")
@@ -333,11 +333,11 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 sess = self._session()
                 if not sess:
-                    self._error(401, "no_session", "Нет сессии DSM — войдите в DSM заново")
+                    self._error(401, "no_session", "Нет сессии Home Assistant — войдите в Home Assistant заново")
                     status = 401
                     return
                 if not sess["admin"]:
-                    self._error(403, "forbidden", "Доступ только администраторам DSM")
+                    self._error(403, "forbidden", "Доступ только администраторам Home Assistant")
                     status = 403
                     return
                 user = sess["user"]

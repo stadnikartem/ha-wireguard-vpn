@@ -1,7 +1,7 @@
 name: WireGuard VPN
 version: "1.1.1"
 slug: wireguard_vpn
-description: SynoVPN panel (native DSM package UI)
+description: WireGuard VPN server with web panel
 arch:
   - amd64
   - aarch64

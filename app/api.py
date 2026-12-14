@@ -885,7 +885,7 @@ class Api:
 
     def _restore(self, body, user, remote):
         data = body.get("data") if isinstance(body.get("data"), dict) else body
-        if not isinstance(data, dict) or data.get("format") not in ("synovpn-backup", "wireguard-backup"):
+        if not isinstance(data, dict) or data.get("format") not in ("wireguard-backup"):
             raise ApiError(400, "bad_backup", "Это не файл резервной копии WireGuard VPN")
         if data.get("checksum") and not hmac.compare_digest(str(data["checksum"]), checksum(data)):
             raise ApiError(400, "bad_checksum", "Контрольная сумма бэкапа не совпала — файл повреждён")
